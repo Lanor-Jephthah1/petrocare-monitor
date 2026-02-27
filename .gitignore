@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+petrocare.db
+app/uploads/*
+!app/uploads/.keep
+
+.vercel
+_pdf_extract.txt

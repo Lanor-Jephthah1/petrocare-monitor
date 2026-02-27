@@ -1,0 +1,474 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="PetroCare Monitor helps teams monitor aging petroleum infrastructure with predictive alerts, inspections, incidents, and maintenance workflows.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PetroCare Monitor">
+    <meta property="og:title" content="PetroCare Monitor | Petroleum Infrastructure Management">
+    <meta property="og:description" content="Real-time monitoring, predictive alerts, inspection logging, and maintenance scheduling for petroleum assets.">
+    <meta property="og:url" content="{{ site_url }}">
+    <meta property="og:image" content="{{ og_image_url }}">
+    <meta property="og:image:secure_url" content="{{ og_image_url }}">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="PetroCare Monitor">
+    <meta name="twitter:description" content="Predictive integrity management for aging petroleum infrastructure.">
+    <meta name="twitter:image" content="{{ og_image_url }}">
+    <title>PetroCare Monitor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="backdrop"></div>
+    <header class="topbar reveal">
+      <div>
+        <p class="eyebrow">Industrial Integrity Platform</p>
+        <h1>PetroCare Monitor</h1>
+        <p class="subtitle">Aging petroleum infrastructure oversight dashboard</p>
+      </div>
+      <div class="top-actions">
+        <form action="{{ url_for('simulate_sensor_step') }}" method="post">
+          <button class="btn">Simulate Sensor Cycle</button>
+        </form>
+      </div>
+    </header>
+
+    <nav class="mobile-jump reveal">
+      <a href="#kpis">KPIs</a>
+      <a href="#alerts">Alerts</a>
+      <a href="#telemetry">Telemetry</a>
+      <a href="#incidents">Incidents</a>
+      <a href="#students">Students</a>
+      <a href="#forms">Forms</a>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <section class="grid one reveal">
+          <article class="card">
+            <div class="flash-wrap">
+              {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          </article>
+        </section>
+      {% endif %}
+    {% endwith %}
+
+    <section id="kpis" class="kpi-grid reveal">
+      <article class="card kpi">
+        <h3>Total Assets</h3>
+        <p>{{ kpis.assets }}</p>
+      </article>
+      <article class="card kpi warning">
+        <h3>Open Alerts</h3>
+        <p>{{ kpis.open_alerts }}</p>
+      </article>
+      <article class="card kpi">
+        <h3>Maintenance Pending</h3>
+        <p>{{ kpis.open_maintenance }}</p>
+      </article>
+      <article class="card kpi danger">
+        <h3>Open Incidents</h3>
+        <p>{{ kpis.open_incidents }}</p>
+      </article>
+    </section>
+
+    <section class="grid two reveal">
+      <article class="card">
+        <h2>Asset Health</h2>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Type</th>
+              <th>Condition</th>
+              <th>Status</th>
+              <th>Location</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in assets %}
+              <tr>
+                <td>{{ a.name }}</td>
+                <td>{{ a.type }}</td>
+                <td><span class="pill {{ 'ok' if a.condition_score > 70 else 'warn' if a.condition_score > 50 else 'risk' }}">{{ a.condition_score }}/100</span></td>
+                <td>{{ a.status }}</td>
+                <td>{{ a.location }}</td>
+                <td><a href="#asset-{{ a.id }}" class="mini-link">Edit</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <p class="tiny-note">Status is auto-derived from condition score: 70+ Operational, 50-69 Watchlist, below 50 Critical.</p>
+      </article>
+
+      <article id="alerts" class="card">
+        <h2>Predictive Alerts</h2>
+        {% if alerts %}
+          <ul class="feed alert-feed">
+            {% for al in alerts %}
+              <li>
+                <div>
+                  <strong>{{ al.asset_name }}</strong>
+                  <p>{{ al.message }}</p>
+                  <small>{{ al.level }} | {{ al.created_at }}</small>
+                </div>
+                <form action="{{ url_for('resolve_alert', alert_id=al.id) }}" method="post">
+                  <button class="btn small">Resolve</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>No active alerts.</p>
+        {% endif %}
+      </article>
+    </section>
+
+    <section class="grid two reveal">
+      <article id="telemetry" class="card">
+        <h2>Real-Time Telemetry Risk</h2>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Pressure</th>
+              <th>Temp</th>
+              <th>Corrosion</th>
+              <th>Risk</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in telemetry_rows %}
+              <tr>
+                <td>{{ t.name }}</td>
+                <td>{{ '%.1f'|format(t.pressure or 0) }} bar</td>
+                <td>{{ '%.1f'|format(t.temperature or 0) }} C</td>
+                <td>{{ '%.3f'|format(t.corrosion_rate or 0) }} mm/yr</td>
+                <td><span class="pill {{ 'risk' if t.risk_band == 'Critical' else 'warn' if t.risk_band == 'Watch' else 'ok' }}">{{ t.risk_band }} ({{ t.risk_score }})</span></td>
+                <td>{{ t.recommended_action }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Maintenance Scheduler</h2>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Task</th>
+              <th>Due Date</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in maintenance %}
+              <tr>
+                <td>{{ m.asset_name }}</td>
+                <td>{{ m.title }}</td>
+                <td>{{ m.due_date }}</td>
+                <td>{{ m.priority }}</td>
+                <td>{{ m.status }}</td>
+                <td>
+                  {% if m.status != 'Completed' %}
+                    <form action="{{ url_for('complete_maintenance', task_id=m.id) }}" method="post">
+                      <button class="btn small">Mark Done</button>
+                    </form>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid two reveal">
+      <article id="incidents" class="card">
+        <h2>Incident Reports</h2>
+        {% if incident_notice %}
+          <p class="tiny-note">{{ incident_notice }}</p>
+        {% endif %}
+        {% if incidents %}
+          <ul class="feed">
+            {% for i in incidents %}
+              <li>
+                <div class="feed-item">
+                  <strong>{{ i.asset_name }} | {{ i.severity }}</strong>
+                  <p>{{ i.description }}</p>
+                  <small>{{ i.reported_at }} | GPS {{ i.gps_lat }}, {{ i.gps_lng }}</small>
+                  <form method="post" action="{{ url_for('update_incident', incident_id=i.id) }}" class="mini-form">
+                    <input name="gps_lat" value="{{ i.gps_lat }}" placeholder="Latitude (-90..90)" required>
+                    <input name="gps_lng" value="{{ i.gps_lng }}" placeholder="Longitude (-180..180)" required>
+                    <select name="severity">
+                      <option {{ 'selected' if i.severity == 'Low' else '' }}>Low</option>
+                      <option {{ 'selected' if i.severity == 'Medium' else '' }}>Medium</option>
+                      <option {{ 'selected' if i.severity == 'High' else '' }}>High</option>
+                      <option {{ 'selected' if i.severity == 'Critical' else '' }}>Critical</option>
+                    </select>
+                    <select name="status">
+                      <option {{ 'selected' if i.status == 'Open' else '' }}>Open</option>
+                      <option {{ 'selected' if i.status == 'Under Review' else '' }}>Under Review</option>
+                      <option {{ 'selected' if i.status == 'Closed' else '' }}>Closed</option>
+                    </select>
+                    <textarea name="description" placeholder="Update incident description">{{ i.description }}</textarea>
+                    <button class="btn small">Fix GPS / Update</button>
+                  </form>
+                  <form method="post" action="{{ url_for('delete_incident', incident_id=i.id) }}">
+                    <button class="btn small danger-btn">Delete Incident</button>
+                  </form>
+                  {% if i.photo_url %}
+                    <a href="{{ i.photo_url }}" target="_blank" rel="noopener" class="thumb-link">
+                      <img src="{{ i.photo_url }}" alt="Incident photo for {{ i.asset_name }}" class="thumb">
+                    </a>
+                    <form method="post" action="{{ url_for('delete_incident_photo', incident_id=i.id) }}">
+                      <button class="btn small danger-btn">Delete Photo</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>No incidents reported.</p>
+        {% endif %}
+      </article>
+
+      <article class="card">
+        <h2>Recent Inspections</h2>
+        {% if inspections %}
+          <ul class="feed">
+            {% for ins in inspections %}
+              <li>
+                <div class="feed-item">
+                  <strong>{{ ins.asset_name }} | {{ ins.damage_tag or 'General Check' }}</strong>
+                  <p>{{ ins.notes }}</p>
+                  <small>{{ ins.inspected_at }} | {{ ins.inspector }}</small>
+                  {% if ins.photo_url %}
+                    <a href="{{ ins.photo_url }}" target="_blank" rel="noopener" class="thumb-link">
+                      <img src="{{ ins.photo_url }}" alt="Inspection photo for {{ ins.asset_name }}" class="thumb">
+                    </a>
+                    <form method="post" action="{{ url_for('delete_inspection_photo', inspection_id=ins.id) }}">
+                      <button class="btn small danger-btn">Delete Photo</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>No inspections logged yet.</p>
+        {% endif %}
+      </article>
+    </section>
+
+    <section class="grid two reveal">
+      <article class="card">
+        <h2>Service History</h2>
+        {% if service_history %}
+          <ul class="feed">
+            {% for s in service_history %}
+              <li>
+                <div class="feed-item">
+                  <strong>{{ s.asset_name }} | {{ s.event_type }}</strong>
+                  <p>{{ s.details }}</p>
+                  <small>{{ s.event_time }}</small>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>No service history events yet.</p>
+        {% endif %}
+      </article>
+
+      <article class="card">
+        <h2>How To Demo</h2>
+        <ol class="demo-list">
+          <li>Simulate sensor cycle twice.</li>
+          <li>Show generated predictive alerts.</li>
+          <li>Log inspection with photo.</li>
+          <li>Report incident with GPS and photo.</li>
+          <li>Create maintenance and mark one task done.</li>
+          <li>Show service history automatically updated.</li>
+        </ol>
+      </article>
+    </section>
+
+    <section class="grid one reveal">
+      <article class="card">
+        <h2>Asset CRUD (Update / Delete)</h2>
+        <p class="tiny-note">Create is done in Add Asset form. Use this section to update or delete existing assets.</p>
+        <div class="crud-list">
+          {% for a in assets %}
+            <details id="asset-{{ a.id }}" class="crud-item">
+              <summary>{{ a.name }} | {{ a.type }} | {{ a.status }}</summary>
+              <form method="post" action="{{ url_for('update_asset', asset_id=a.id) }}" class="mini-form compact">
+                <input name="name" value="{{ a.name }}" required>
+                <input name="type" value="{{ a.type }}" required>
+                <input name="location" value="{{ a.location }}" required>
+                <input name="installed_year" type="number" value="{{ a.installed_year }}" required>
+                <input name="condition_score" type="number" min="1" max="100" value="{{ a.condition_score }}" required>
+                <input name="last_service_date" type="date" value="{{ a.last_service_date }}" required>
+                <div class="mini-actions">
+                  <button class="btn small">Update Asset</button>
+                </div>
+              </form>
+              <form method="post" action="{{ url_for('delete_asset', asset_id=a.id) }}">
+                <button class="btn small danger-btn">Delete Asset</button>
+              </form>
+            </details>
+          {% endfor %}
+        </div>
+      </article>
+    </section>
+
+    <section id="forms" class="grid three reveal">
+      <article class="card">
+        <h2>Add Asset</h2>
+        <form method="post" action="{{ url_for('create_asset') }}" class="form">
+          <input name="name" placeholder="Asset Name" required>
+          <input name="type" placeholder="Type (Pipeline/Well/...)" required>
+          <input name="location" placeholder="Location" required>
+          <input name="installed_year" type="number" placeholder="Installed Year" required>
+          <input name="condition_score" type="number" min="1" max="100" placeholder="Condition Score" required>
+          <input name="last_service_date" type="date" required>
+          <p class="tiny-note">Initial pressure, temperature, and corrosion are auto-detected from asset type and condition.</p>
+          <button class="btn">Save Asset</button>
+        </form>
+      </article>
+
+      <article class="card">
+        <h2>Inspection Logging</h2>
+        <form method="post" action="{{ url_for('log_inspection') }}" enctype="multipart/form-data" class="form">
+          <select name="asset_id" required>
+            {% for a in assets %}
+              <option value="{{ a.id }}">{{ a.name }}</option>
+            {% endfor %}
+          </select>
+          <input name="inspector" placeholder="Inspector">
+          <input name="damage_tag" placeholder="Damage Tag (e.g. Corrosion, Leak)">
+          <textarea name="notes" placeholder="Inspection notes"></textarea>
+          <input type="file" name="photo" accept="image/png,image/jpeg,image/gif,image/webp">
+          <button class="btn">Submit Inspection</button>
+        </form>
+      </article>
+
+      <article class="card">
+        <h2>Incident + Maintenance</h2>
+        <form method="post" action="{{ url_for('report_incident') }}" enctype="multipart/form-data" class="form split">
+          <h3>Report Incident</h3>
+          <select name="asset_id" required>
+            {% for a in assets %}
+              <option value="{{ a.id }}">{{ a.name }}</option>
+            {% endfor %}
+          </select>
+          <input name="reporter" placeholder="Reporter">
+          <input name="gps_lat" placeholder="GPS Latitude">
+          <input name="gps_lng" placeholder="GPS Longitude">
+          <select name="severity">
+            <option>Low</option>
+            <option selected>Medium</option>
+            <option>High</option>
+            <option>Critical</option>
+          </select>
+          <textarea name="description" placeholder="Incident description" required></textarea>
+          <input type="file" name="incident_photo" accept="image/png,image/jpeg,image/gif,image/webp">
+          <button class="btn">Submit Incident</button>
+        </form>
+        <form method="post" action="{{ url_for('create_maintenance') }}" class="form split">
+          <h3>Create Maintenance Task</h3>
+          <select name="asset_id" required>
+            {% for a in assets %}
+              <option value="{{ a.id }}">{{ a.name }}</option>
+            {% endfor %}
+          </select>
+          <input name="title" placeholder="Task title" required>
+          <input name="due_date" type="date" required>
+          <select name="priority">
+            <option>Low</option>
+            <option selected>Medium</option>
+            <option>High</option>
+            <option>Critical</option>
+          </select>
+          <textarea name="notes" placeholder="Task notes"></textarea>
+          <button class="btn">Create Task</button>
+        </form>
+      </article>
+    </section>
+
+    <section id="students" class="grid two reveal">
+      <article class="card">
+        <h2>Student Contributors (Evidence)</h2>
+        <p class="tiny-note">Add all group members with their role and contribution to keep permanent evidence on the project site.</p>
+        <form method="post" action="{{ url_for('create_student') }}" class="form">
+          <input name="full_name" placeholder="Full name" required>
+          <input name="matric_no" placeholder="Matric / Student ID" required>
+          <input name="department" placeholder="Department">
+          <input name="course" placeholder="Course / Program">
+          <input name="role" placeholder="Role in project (Backend, UI, Testing...)">
+          <textarea name="contribution" placeholder="Contribution summary"></textarea>
+          <button class="btn">Add Student</button>
+        </form>
+      </article>
+
+      <article class="card">
+        <h2>Saved Student Records</h2>
+        {% if students %}
+          <ul class="feed">
+            {% for st in students %}
+              <li>
+                <div class="feed-item">
+                  <strong>{{ st.full_name }} | {{ st.matric_no }}</strong>
+                  <small>{{ st.department }} | {{ st.course }}</small>
+                  <p><strong>Role:</strong> {{ st.role or 'N/A' }}</p>
+                  <p><strong>Contribution:</strong> {{ st.contribution or 'N/A' }}</p>
+                  <small>Recorded: {{ st.created_at }}</small>
+                  <details class="crud-item">
+                    <summary>Edit Student</summary>
+                    <form method="post" action="{{ url_for('update_student', student_id=st.id) }}" class="mini-form compact">
+                      <input name="full_name" value="{{ st.full_name }}" required>
+                      <input name="matric_no" value="{{ st.matric_no }}" required>
+                      <input name="department" value="{{ st.department }}">
+                      <input name="course" value="{{ st.course }}">
+                      <input name="role" value="{{ st.role }}">
+                      <textarea name="contribution">{{ st.contribution }}</textarea>
+                      <div class="mini-actions">
+                        <button class="btn small">Update Student</button>
+                      </div>
+                    </form>
+                    <form method="post" action="{{ url_for('delete_student', student_id=st.id) }}">
+                      <button class="btn small danger-btn">Delete Student</button>
+                    </form>
+                  </details>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>No student records yet.</p>
+        {% endif %}
+      </article>
+    </section>
+  </body>
+</html>
