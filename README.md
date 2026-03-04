@@ -180,6 +180,3 @@ For semester defense and report:
 - Viva prep: `docs/VIVA_QA.md`
 - Demo test flow: `docs/TESTING_WALKTHROUGH.md`
 
-## Repository Description (Suggested)
-
-`PetroCare Monitor: a Flask-based petroleum infrastructure management platform with predictive alerts, telemetry risk scoring, incident/inspection workflows, maintenance tracking, and student contribution evidence records.`
